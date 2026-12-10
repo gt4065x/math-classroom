@@ -48,6 +48,17 @@ playlists.sort(key=lambda p: p["t"].lower())
 if others:
     playlists.append({"id": "", "t": "기타 (재생목록에 없는 영상)", "v": others})
 
+# 재생목록 제목 번역 붙이기 (tools/playlist_i18n.json, tools/translate_playlists.py 로 생성)
+tr_path = os.path.join(os.path.dirname(__file__), "playlist_i18n.json")
+tr = json.load(open(tr_path, encoding="utf-8")) if os.path.exists(tr_path) else {}
+for p in playlists:
+    segs = [x.strip() for x in p["t"].split("|") if x.strip()]
+    if len(segs) > 1:
+        segs = [x for x in segs if x != "Khan Academy"]   # 꼬리표 "| Khan Academy" 는 번역 제목에서 생략
+    for lang in ("ko", "zh"):
+        if p["id"] and all(lang in tr.get(x, {}) for x in segs):
+            p[lang] = " · ".join(tr[x][lang] for x in segs)
+
 with open(out, "w", encoding="utf-8") as f:
     json.dump({"videos": videos, "playlists": playlists}, f, ensure_ascii=False, separators=(",", ":"))
 print(f"영상 {len(videos)}개, 재생목록 {len(playlists)}개 -> {os.path.normpath(out)} ({os.path.getsize(out)//1024} KB)")
