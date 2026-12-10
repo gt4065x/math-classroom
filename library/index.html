@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칸 아카데미 전체 영상관 | 수학 강의실</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  .lib{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:20px}
+  @media(max-width:800px){.lib{grid-template-columns:1fr}#side{max-height:240px}}
+  #side{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;height:calc(100vh - 120px);position:sticky;top:12px;display:flex;flex-direction:column}
+  #side input,#search{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px}
+  #plist{overflow:auto;margin-top:10px;flex:1}
+  .tree details{margin:0}
+  .tree summary{cursor:pointer;list-style:none;padding:6px 8px;border-radius:8px;display:flex;gap:6px;align-items:baseline}
+  .tree summary::-webkit-details-marker{display:none}
+  .tree summary::before{content:"▸";color:var(--muted);transition:transform .15s;display:inline-block}
+  .tree details[open]>summary::before{transform:rotate(90deg)}
+  .tree summary:hover{background:#f1f4fb}
+  .tree .cat>summary{font-weight:700}
+  .tree .kids{margin-left:14px;border-left:1px dashed var(--line);padding-left:6px}
+  .tree summary small,.tree button small{color:var(--muted);font-weight:400;margin-left:auto;white-space:nowrap}
+  .tree button{display:flex!important;gap:6px}
+  .treebar{display:flex;gap:6px;margin-top:8px}
+  .treebar button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;cursor:pointer}
+  #plist button{display:block;width:100%;text-align:left;font:inherit;font-size:.9rem;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink)}
+  #plist button:hover{background:#f1f4fb}
+  #plist button.on{background:#eef4ff;color:var(--accent);font-weight:700}
+  #plist small{color:var(--muted)}
+  #playerWrap{display:none;margin-bottom:16px}
+  #playerWrap.on{display:block}
+  #playerWrap h3{margin:10px 0 0;font-size:1.05rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:14px}
+  .vc{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;padding:0;color:var(--ink)}
+  .vc:hover{border-color:var(--accent)}
+  .vc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#e5e7eb}
+  .vc div{padding:8px 10px;font-size:.88rem;line-height:1.4}
+  .vc span{color:var(--muted);font-size:.78rem}
+  #more{display:block;margin:20px auto;font:inherit;padding:10px 24px;border-radius:10px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+  .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .top h1{flex:1;font-size:1.35rem;margin:0}
+</style>
+</head>
+<body>
+<header><div class="wrap" style="max-width:1280px"><a href="../"><strong data-i18n="brand">📘 수학 강의실</strong></a><nav id="topnav"></nav></div></header>
+<div class="lib">
+  <aside id="side">
+    <strong data-i18n="pl_heading">과목 · 재생목록</strong>
+    <input id="pfilter" data-i18n-ph="pl_filter">
+    <div class="treebar"><button id="expandAll" data-i18n="expand_all"></button><button id="collapseAll" data-i18n="collapse_all"></button></div>
+    <div id="plist" class="tree" data-i18n="loading">불러오는 중…</div>
+  </aside>
+  <main>
+    <div id="playerWrap">
+      <div class="video"><div id="frame"></div></div>
+      <h3 id="ptitle"></h3>
+      <p class="muted" id="plink"></p>
+      <div id="nbBox"></div>
+    </div>
+    <div id="loginNote"></div>
+    <div class="top">
+      <h1 id="heading"></h1>
+      <input id="search" data-i18n-ph="search" style="max-width:380px">
+    </div>
+    <p class="muted" id="sub"></p>
+    <p class="muted" id="count"></p>
+    <div id="plProgress"></div>
+    <div class="grid" id="grid"></div>
+    <button id="more" hidden data-i18n="more">더 보기</button>
+    <footer><span data-i18n="footer"></span> <span data-i18n="title_note"></span></footer>
+  </main>
+</div>
+<script type="module">
+import { initHeader, onUser, onProgress, isWatched, createPlayer, notebookBox, t, lang, escapeHtml as esc } from "../js/app.js";
+initHeader({ backHref: "../" });
+
+const PAGE = 60;
+let DATA, current = [], shown = 0, sel = null, player = null, user = null, currentVideo = null;
+const opened = new Set();               // 펼쳐 둔 트리 마디
+const $ = id => document.getElementById(id);
+const fmt = s => s ? `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}` : "";
+const L = lang();
+const tr = (o, key = "") => (L !== "en" && o[key + L]) || o[key || "t"];
+const plName = p => p.id === "" ? t("others") : (p.u ? tr(p, "u") : tr(p)) ;
+const fullName = p => p.id === "" ? t("others") : tr(p);
+const done = idx => idx.reduce((n, i) => n + (isWatched(DATA.videos[i][0]) ? 1 : 0), 0);
+const courseVideos = c => [...new Set(c.u.flatMap(i => DATA.playlists[i].v))];
+const badge = idx => `<small>${user ? done(idx) + "/" : ""}${idx.length.toLocaleString()}</small>`;
+let courseCache = new Map();
+const cv = (ci, k) => { const key = ci + "-" + k; if (!courseCache.has(key)) courseCache.set(key, courseVideos(DATA.tree[ci].courses[k])); return courseCache.get(key); };
+
+notebookBox($("nbBox"), () => currentVideo);
+
+const ready = fetch("catalog.json").then(r => r.json()).then(d => { DATA = d; route(); });
+onUser(u => { user = u; ready.then(() => { renderTree(); renderProgress(); markCards(); }); loginNote(); });
+onProgress(() => { renderTree(); renderProgress(); markCards(); });
+
+function loginNote() { $("loginNote").innerHTML = user ? "" : `<p class="notice">🔑 ${t("login_hint")}</p>`; }
+
+function renderTree() {
+  const q = $("pfilter").value.trim().toLowerCase();
+  const hit = (...names) => !q || names.some(n => n && n.toLowerCase().includes(q));
+  const isSel = (type, v) => sel && sel.type === type && sel.v === v;
+  let html = `<button data-sel="all" class="${sel === null ? "on" : ""}">${t("all_videos")} ${badge(DATA.videos.map((_, i) => i))}</button>`;
+  DATA.tree.forEach((cat, ci) => {
+    let inner = "";
+    cat.courses.forEach((c, k) => {
+      const courseHit = hit(c.t, c.ko, c.zh);
+      const units = c.u.filter(i => courseHit || hit(DATA.playlists[i].t, DATA.playlists[i].ko, DATA.playlists[i].zh));
+      if (!units.length) return;
+      const ckey = `c${ci}-${k}`;
+      const selHere = isSel("course", ci + "-" + k) || units.some(i => isSel("pl", i));
+      if (c.u.length === 1) {               // 단원이 하나뿐인 과정 → 바로 고르는 항목
+        const i = c.u[0];
+        inner += `<button data-sel="pl:${i}" class="${isSel("pl", i) ? "on" : ""}" title="${esc(DATA.playlists[i].t)}">${esc(tr(c))} ${badge(DATA.playlists[i].v)}</button>`;
+        return;
+      }
+      const open = q || opened.has(ckey) || selHere ? " open" : "";
+      inner += `<details data-key="${ckey}"${open}><summary title="${esc(c.t)}">${esc(tr(c))} ${badge(cv(ci, k))}</summary><div class="kids">` +
+        `<button data-sel="course:${ci}-${k}" class="${isSel("course", ci + "-" + k) ? "on" : ""}">${t("course_all")}</button>` +
+        units.map(i => { const p = DATA.playlists[i];
+          return `<button data-sel="pl:${i}" class="${isSel("pl", i) ? "on" : ""}" title="${esc(p.t)}">${esc(plName(p))} ${badge(p.v)}</button>`; }).join("") +
+        `</div></details>`;
+    });
+    if (!inner) return;
+    const key = "cat" + ci;
+    const catSel = sel && ((sel.type === "course" && sel.v.startsWith(ci + "-")) || (sel.type === "pl" && cat.courses.some(c => c.u.includes(sel.v))));
+    const open = q || opened.has(key) || catSel ? " open" : "";
+    html += `<details class="cat" data-key="${key}"${open}><summary>${t("cat_" + cat.c)}</summary><div class="kids">${inner}</div></details>`;
+  });
+  if (q && !html.includes("<details") && !html.includes('data-sel="pl')) html += `<p class="muted">${t("no_match")}</p>`;
+  $("plist").innerHTML = html;
+}
+$("pfilter").oninput = renderTree;
+$("plist").addEventListener("toggle", e => {
+  const k = e.target.dataset && e.target.dataset.key; if (!k || $("pfilter").value) return;
+  e.target.open ? opened.add(k) : opened.delete(k);
+}, true);
+$("expandAll").onclick = () => { $("plist").querySelectorAll("details").forEach(d => { d.open = true; opened.add(d.dataset.key); }); };
+$("collapseAll").onclick = () => { opened.clear(); $("plist").querySelectorAll("details").forEach(d => d.open = false); };
+$("plist").onclick = e => {
+  const b = e.target.closest("button[data-sel]"); if (!b) return;
+  const v = b.dataset.sel;
+  if (v === "all") location.hash = "";
+  else if (v.startsWith("pl:")) location.hash = "pl=" + (DATA.playlists[+v.slice(3)].id || "etc");
+  else location.hash = "course=" + v.slice(7);
+  if (window.innerWidth < 800) $("heading").scrollIntoView({ behavior: "smooth" });
+};
+
+function renderProgress() {
+  if (!user || !DATA) { $("plProgress").innerHTML = ""; return; }
+  const total = current.length;
+  const done = current.reduce((n, i) => n + (isWatched(DATA.videos[i][0]) ? 1 : 0), 0);
+  const pct = total ? Math.round(done / total * 100) : 0;
+  $("plProgress").innerHTML = `<p class="muted">📈 ${t("my_progress")}: ${done}/${total} (${pct}%)</p><div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+
+function selection() {
+  if (!sel) return { idx: DATA.videos.map((_, i) => i), title: t("all_videos"), sub: "" };
+  if (sel.type === "pl") { const p = DATA.playlists[sel.v]; return { idx: p.v, title: fullName(p), sub: p.id && L !== "en" ? p.t : "" }; }
+  const [ci, k] = sel.v.split("-").map(Number), c = DATA.tree[ci].courses[k];
+  return { idx: cv(ci, k), title: tr(c), sub: L !== "en" ? c.t : "" };
+}
+function showList(query) {
+  const s = selection();
+  let idx = s.idx;
+  if (query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    idx = idx.filter(i => { const ti = DATA.videos[i][1].toLowerCase(); return words.every(w => ti.includes(w)); });
+  }
+  current = idx; shown = 0;
+  $("heading").textContent = s.title;
+  $("sub").textContent = s.sub;
+  $("count").textContent = t("n_videos", { n: idx.length.toLocaleString() }) + (query ? " · " + t("search_res", { q: query }) : "");
+  $("grid").innerHTML = "";
+  more();
+  renderTree();
+  renderProgress();
+}
+function card(i) {
+  const [id, ti, d] = DATA.videos[i];
+  return `<button class="vc" data-v="${i}"><img loading="lazy" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div>${esc(ti)}<br><span>${fmt(d)}</span> <em class="done-slot">${isWatched(id) ? `<span class="done-badge">✅ ${t("watched")}</span>` : ""}</em></div></button>`;
+}
+function markCards() {
+  if (!DATA) return;
+  document.querySelectorAll(".vc").forEach(b => {
+    const id = DATA.videos[+b.dataset.v][0];
+    b.querySelector(".done-slot").innerHTML = isWatched(id) ? `<span class="done-badge">✅ ${t("watched")}</span>` : "";
+  });
+}
+function more() {
+  $("grid").insertAdjacentHTML("beforeend", current.slice(shown, shown + PAGE).map(card).join(""));
+  shown += PAGE;
+  $("more").hidden = shown >= current.length;
+}
+$("more").onclick = more;
+$("grid").onclick = e => { const b = e.target.closest(".vc"); if (b) play(+b.dataset.v); };
+
+async function play(i) {
+  const [id, ti] = DATA.videos[i];
+  currentVideo = id;
+  $("playerWrap").classList.add("on");
+  if (player) player.load(id); else player = await createPlayer("frame", id, { autoplay: true });
+  $("ptitle").textContent = ti;
+  $("plink").innerHTML = `${t("source")}: <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">YouTube · Khan Academy</a>`;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+let timer;
+$("search").oninput = e => { clearTimeout(timer); timer = setTimeout(() => showList(e.target.value.trim()), 200); };
+function route() {
+  sel = null;
+  let m = location.hash.match(/pl=([\w-]+)/);
+  if (m) { const k = DATA.playlists.findIndex(p => (p.id || "etc") === m[1]); if (k >= 0) sel = { type: "pl", v: k }; }
+  m = location.hash.match(/course=(\d+-\d+)/);
+  if (m) { const [ci, k] = m[1].split("-").map(Number); if (DATA.tree[ci] && DATA.tree[ci].courses[k]) sel = { type: "course", v: m[1] }; }
+  showList($("search").value.trim());
+}
+window.onhashchange = () => DATA && route();
+</script>
+</body>
+</html>
