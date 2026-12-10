@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칸 아카데미 전체 영상관 | 수학 강의실</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  .lib{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:20px}
+  @media(max-width:800px){.lib{grid-template-columns:1fr}#side{max-height:240px}}
+  #side{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;height:calc(100vh - 120px);position:sticky;top:12px;display:flex;flex-direction:column}
+  #side input,#search{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px}
+  #plist{overflow:auto;margin-top:10px;flex:1}
+  #plist button{display:block;width:100%;text-align:left;font:inherit;font-size:.9rem;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink)}
+  #plist button:hover{background:#f1f4fb}
+  #plist button.on{background:#eef4ff;color:var(--accent);font-weight:700}
+  #plist small{color:var(--muted)}
+  #player{display:none;margin-bottom:16px}
+  #player.on{display:block}
+  #player h3{margin:10px 0 0;font-size:1.05rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:14px}
+  .vc{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;padding:0;color:var(--ink)}
+  .vc:hover{border-color:var(--accent)}
+  .vc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#e5e7eb}
+  .vc div{padding:8px 10px;font-size:.88rem;line-height:1.4}
+  .vc span{color:var(--muted);font-size:.78rem}
+  #more{display:block;margin:20px auto;font:inherit;padding:10px 24px;border-radius:10px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+  .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .top h1{flex:1;font-size:1.35rem;margin:0}
+</style>
+</head>
+<body>
+<header><div class="wrap" style="max-width:1280px"><a href="../"><strong>📘 수학 강의실</strong></a><a href="../">← 강의 목록</a></div></header>
+<div class="lib">
+  <aside id="side">
+    <strong>과목 · 재생목록</strong>
+    <input id="pfilter" placeholder="재생목록 찾기 (예: Algebra)">
+    <div id="plist">불러오는 중…</div>
+  </aside>
+  <main>
+    <div id="player">
+      <div class="video"><iframe id="frame" title="영상" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <h3 id="ptitle"></h3>
+      <p class="muted" id="plink"></p>
+    </div>
+    <div class="top">
+      <h1 id="heading">전체 영상</h1>
+      <input id="search" placeholder="영상 제목 검색 (영어, 예: difference of squares)" style="max-width:380px">
+    </div>
+    <p class="muted" id="count"></p>
+    <div class="grid" id="grid"></div>
+    <button id="more" hidden>더 보기</button>
+    <footer>
+      모든 영상은 칸 아카데미(Khan Academy) 공식 유튜브 채널의 영상을 유튜브 임베드 기능으로 보여 주는 것이며, 저작권은 칸 아카데미에 있습니다.
+      영상 제목은 유튜브 원제목(영어)입니다. 플레이어 ⚙️ 설정에서 한국어 자막·오디오를 고를 수 있습니다(제공되는 경우).
+      이 사이트는 칸 아카데미와 관련이 없는 개인 학습 페이지입니다.
+    </footer>
+  </main>
+</div>
+<script>
+const PAGE = 60;
+let DATA, current = [], shown = 0, activePl = null;
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = s => s ? `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}` : "";
+
+fetch("catalog.json").then(r => r.json()).then(d => {
+  DATA = d;
+  renderPlaylists("");
+  route();
+});
+
+function renderPlaylists(q) {
+  q = q.toLowerCase();
+  const all = `<button data-pl="" class="${activePl===null?"on":""}">전체 영상 <small>${DATA.videos.length.toLocaleString()}</small></button>`;
+  $("plist").innerHTML = all + DATA.playlists.map((p, i) =>
+    p.t.toLowerCase().includes(q)
+      ? `<button data-pl="${i}" class="${activePl===i?"on":""}">${esc(p.t)} <small>${p.v.length}</small></button>` : ""
+  ).join("");
+}
+$("pfilter").oninput = e => renderPlaylists(e.target.value);
+$("plist").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const pl = b.dataset.pl === "" ? null : +b.dataset.pl;
+  location.hash = pl === null ? "" : "pl=" + (DATA.playlists[pl].id || "etc");
+};
+
+function showList(pl, query) {
+  activePl = pl;
+  let idx = pl === null ? DATA.videos.map((_, i) => i) : DATA.playlists[pl].v;
+  if (query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    idx = idx.filter(i => { const t = DATA.videos[i][1].toLowerCase(); return words.every(w => t.includes(w)); });
+  }
+  current = idx; shown = 0;
+  $("heading").textContent = pl === null ? "전체 영상" : DATA.playlists[pl].t;
+  $("count").textContent = `영상 ${idx.length.toLocaleString()}개` + (query ? ` · “${query}” 검색 결과` : "");
+  $("grid").innerHTML = "";
+  more();
+  renderPlaylists($("pfilter").value);
+}
+function more() {
+  const html = current.slice(shown, shown + PAGE).map(i => {
+    const [id, t, d] = DATA.videos[i];
+    return `<button class="vc" data-v="${i}"><img loading="lazy" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div>${esc(t)}<br><span>${fmt(d)}</span></div></button>`;
+  }).join("");
+  $("grid").insertAdjacentHTML("beforeend", html);
+  shown += PAGE;
+  $("more").hidden = shown >= current.length;
+}
+$("more").onclick = more;
+$("grid").onclick = e => { const b = e.target.closest(".vc"); if (b) play(+b.dataset.v); };
+
+function play(i) {
+  const [id, t] = DATA.videos[i];
+  $("frame").src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&hl=ko&cc_lang_pref=ko&cc_load_policy=1&rel=0`;
+  $("ptitle").textContent = t;
+  $("plink").innerHTML = `출처: <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">YouTube · Khan Academy</a>`;
+  $("player").classList.add("on");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+let timer;
+$("search").oninput = e => { clearTimeout(timer); timer = setTimeout(() => showList(activePl, e.target.value.trim()), 200); };
+
+function route() {
+  const m = location.hash.match(/pl=([\w-]+)/);
+  let pl = null;
+  if (m) { const k = DATA.playlists.findIndex(p => (p.id || "etc") === m[1]); if (k >= 0) pl = k; }
+  showList(pl, $("search").value.trim());
+}
+window.onhashchange = route;
+</script>
+</body>
+</html>

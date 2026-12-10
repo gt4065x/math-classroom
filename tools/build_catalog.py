@@ -1,0 +1,53 @@
+"""칸 아카데미 유튜브 목록(TSV)을 library/catalog.json 으로 묶는 스크립트.
+사용: python3 tools/build_catalog.py <데이터폴더>
+데이터폴더에는 playlists.tsv, videos.tsv, pl/<재생목록ID>.tsv 가 있어야 합니다.
+"""
+import json, os, sys
+
+src = sys.argv[1]
+out = os.path.join(os.path.dirname(__file__), "..", "library", "catalog.json")
+
+def read_tsv(path):
+    rows = []
+    if not os.path.exists(path):
+        return rows
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 2 and len(parts[0]) == 11:
+                dur = parts[2] if len(parts) > 2 else ""
+                try:
+                    dur = int(float(dur))
+                except ValueError:
+                    dur = 0
+                rows.append((parts[0], parts[1], dur))
+    return rows
+
+videos, index = [], {}
+def add(vid, title, dur):
+    if title in ("[Private video]", "[Deleted video]"):
+        return None
+    if vid not in index:
+        index[vid] = len(videos)
+        videos.append([vid, title, dur])
+    elif dur and not videos[index[vid]][2]:
+        videos[index[vid]][2] = dur
+    return index[vid]
+
+playlists = []
+with open(os.path.join(src, "playlists.tsv"), encoding="utf-8") as f:
+    for line in f:
+        pid, _, ptitle = line.rstrip("\n").partition("\t")
+        items = [i for i in (add(*r) for r in read_tsv(os.path.join(src, "pl", pid + ".tsv"))) if i is not None]
+        if items:
+            playlists.append({"id": pid, "t": ptitle, "v": list(dict.fromkeys(items))})
+
+in_playlist = {i for p in playlists for i in p["v"]}
+others = [i for i in (add(*r) for r in read_tsv(os.path.join(src, "videos.tsv"))) if i is not None and i not in in_playlist]
+playlists.sort(key=lambda p: p["t"].lower())
+if others:
+    playlists.append({"id": "", "t": "기타 (재생목록에 없는 영상)", "v": others})
+
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"videos": videos, "playlists": playlists}, f, ensure_ascii=False, separators=(",", ":"))
+print(f"영상 {len(videos)}개, 재생목록 {len(playlists)}개 -> {os.path.normpath(out)} ({os.path.getsize(out)//1024} KB)")
