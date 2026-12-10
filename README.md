@@ -18,3 +18,16 @@
 ## 저작권
 영상의 저작권은 칸 아카데미(Khan Academy)에 있으며, 유튜브 임베드 기능으로만 보여 줍니다.
 이 사이트는 칸 아카데미와 관련이 없는 개인 학습 페이지입니다.
+
+## 언어
+화면 오른쪽 위에서 한국어 · 中文 · English 를 고를 수 있습니다. 메뉴와 강좌 맵(재생목록 이름)이 바뀝니다.
+재생목록 이름은 `tools/translate_playlists.py`로 기계 번역한 뒤, `tools/glossary.json`의 용어로 바로잡았습니다.
+번역을 고치려면 `tools/glossary.json`에 추가하고 두 스크립트를 다시 실행합니다.
+
+## 로그인 · 진도 (Firebase)
+- 구글 계정으로 로그인합니다. 영상을 90% 이상 보면 '시청 완료'로 기록됩니다.
+- 기록 위치: Firebase Realtime Database `progress/{학생 uid}/{영상 ID}` = 시청 완료 시각
+- Firebase 콘솔에서 처음 한 번 설정이 필요합니다.
+  1. Authentication → 로그인 방법 → Google 사용 설정
+  2. Authentication → 설정 → 승인된 도메인 → `gt4065x.github.io` 추가
+  3. Realtime Database → 규칙 → `database.rules.json` 내용 붙여넣고 게시 (학생은 자기 기록만 읽고 쓸 수 있음)

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>합차 공식 (a+b)(a−b) = a² − b² | 수학 강의실</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="wrap"><a href="../"><strong data-i18n="brand">📘 수학 강의실</strong></a><nav id="topnav"></nav></div></header>
+<main class="wrap">
+  <span class="tag">다항식의 연산 · 곱셈 공식</span>
+  <h1>합차 공식: (a+b)(a−b) = a² − b²</h1>
+  <p class="muted">학습 목표: 두 수의 합과 차를 곱하면 제곱의 차가 되는 이유를 이해하고, 계산에 바로 쓸 수 있다.</p>
+
+  <h2 data-i18n="sec_video">1. 영상 보기</h2>
+  <div id="loginNote"></div>
+  <div class="video">
+    <div id="player"></div>
+  </div>
+  <p class="muted">출처: <a href="https://www.youtube.com/watch?v=uNweU6I4Icw" target="_blank" rel="noopener">Khan Academy – Polynomial special products: difference of squares</a>.
+  영상의 ⚙️ 설정에서 오디오 트랙이나 자막을 한국어로 바꿀 수 있습니다(제공되는 경우).</p>
+
+  <h2 data-i18n="sec_summary">2. 핵심 정리</h2>
+  <div class="card">
+    <div class="formula">(a + b)(a − b) = a² − b²</div>
+    <p><strong>왜 그럴까?</strong> 분배법칙으로 하나씩 곱해 보면</p>
+    <p style="text-align:center">(a+b)(a−b) = a² − ab + ab − b² = <strong>a² − b²</strong></p>
+    <p>가운데 두 항 <strong>−ab</strong>와 <strong>+ab</strong>가 서로 지워지기 때문에, 처음 항의 제곱에서 끝 항의 제곱을 뺀 것만 남습니다.</p>
+    <p class="muted">💡 기억법: “<strong>합 × 차 = 제곱의 차</strong>”. 거꾸로 쓰면 인수분해 a² − b² = (a+b)(a−b)가 됩니다.</p>
+  </div>
+
+  <h2 data-i18n="sec_examples">3. 예제</h2>
+  <div class="card">
+    <p><strong>예제 1.</strong> (x + 3)(x − 3)</p>
+    <details><summary data-i18n="show_sol">풀이 보기</summary><p>a = x, b = 3 이므로 x² − 3² = <strong>x² − 9</strong></p></details>
+  </div>
+  <div class="card">
+    <p><strong>예제 2.</strong> (2x + 5y)(2x − 5y)</p>
+    <details><summary data-i18n="show_sol">풀이 보기</summary><p>a = 2x, b = 5y 이므로 (2x)² − (5y)² = <strong>4x² − 25y²</strong><br>
+    <span class="muted">주의: 계수까지 함께 제곱해야 합니다. 2x² 가 아니라 4x² 입니다.</span></p></details>
+  </div>
+  <div class="card">
+    <p><strong>예제 3. (암산 활용)</strong> 102 × 98</p>
+    <details><summary data-i18n="show_sol">풀이 보기</summary><p>(100 + 2)(100 − 2) = 100² − 2² = 10000 − 4 = <strong>9996</strong></p></details>
+  </div>
+
+  <h2 data-i18n="sec_quiz">4. 확인 퀴즈</h2>
+  <div class="card" id="quiz">
+    <p class="muted">정답을 고르면 바로 채점됩니다. 점수: <span id="score">0</span> / 5</p>
+  </div>
+
+  <footer>
+    강의 영상은 칸 아카데미(Khan Academy) 유튜브 채널의 영상을 퍼온 것이며, 영상의 저작권은 칸 아카데미에 있습니다.
+    정리·예제·퀴즈는 이 사이트에서 직접 작성했습니다. 이 사이트는 칸 아카데미와 관련이 없는 개인 학습 페이지입니다.
+  </footer>
+</main>
+<script>
+const QUIZ = [
+  { q: "(x + 4)(x − 4) 를 전개하면?", opts: ["x² − 16", "x² + 16", "x² − 8x + 16", "x² − 8"], a: 0,
+    why: "a = x, b = 4 → x² − 4² = x² − 16" },
+  { q: "(3a + 1)(3a − 1) 를 전개하면?", opts: ["3a² − 1", "9a² − 1", "9a² + 1", "9a² − 6a + 1"], a: 1,
+    why: "(3a)² − 1² = 9a² − 1. 계수 3도 제곱합니다." },
+  { q: "(y − 7)(y + 7) 를 전개하면?", opts: ["y² + 49", "y² − 14", "y² − 49", "−y² + 49"], a: 2,
+    why: "곱하는 순서가 바뀌어도 합 × 차 이므로 y² − 49" },
+  { q: "49 × 51 의 값은?", opts: ["2499", "2501", "2450", "2549"], a: 0,
+    why: "(50 − 1)(50 + 1) = 2500 − 1 = 2499" },
+  { q: "x² − 25 를 인수분해하면?", opts: ["(x − 5)²", "(x + 5)(x − 5)", "(x + 25)(x − 1)", "(x + 5)²"], a: 1,
+    why: "a² − b² = (a + b)(a − b), 25 = 5² 이므로 (x + 5)(x − 5)" }
+];
+let score = 0;
+const box = document.getElementById("quiz");
+QUIZ.forEach((item, i) => {
+  const div = document.createElement("div");
+  div.className = "q";
+  div.innerHTML = `<strong>Q${i + 1}.</strong> ${item.q}<div class="opts"></div><div class="fb"></div>`;
+  const opts = div.querySelector(".opts"), fb = div.querySelector(".fb");
+  let done = false;
+  item.opts.forEach((o, j) => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    b.onclick = () => {
+      if (done) return;
+      done = true;
+      if (j === item.a) { b.classList.add("ok"); fb.textContent = "✅ 정답! " + item.why; score++; }
+      else { b.classList.add("bad"); opts.children[item.a].classList.add("ok"); fb.textContent = "❌ 아쉬워요. " + item.why; }
+      document.getElementById("score").textContent = score;
+    };
+    opts.appendChild(b);
+  });
+  box.appendChild(div);
+});
+</script>
+<script type="module">
+import { initHeader, onUser, onProgress, isWatched, createPlayer, t } from "../js/app.js";
+const VIDEO = "uNweU6I4Icw";
+initHeader({ backHref: "../" });
+const note = () => {
+  document.getElementById("loginNote").innerHTML = isWatched(VIDEO)
+    ? `<p class="notice">✅ ${t("watched")}</p>`
+    : (window.__user ? "" : `<p class="notice">🔑 ${t("login_hint")}</p>`);
+};
+onUser(u => { window.__user = u; note(); });
+onProgress(note);
+createPlayer("player", VIDEO);
+</script>
+</body>
+</html>

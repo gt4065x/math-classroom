@@ -26,3 +26,15 @@ ul.lessons a:hover{border-color:var(--accent)}
 details summary{cursor:pointer;color:var(--accent)}
 footer{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding:20px 0;margin-top:40px}
 #score{font-weight:700}
+header .wrap{gap:12px;flex-wrap:wrap}
+#topnav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:.92rem}
+#topnav select{font:inherit;border-radius:8px;border:0;padding:4px 6px}
+#userBox{display:flex;align-items:center;gap:8px}
+.who{display:flex;align-items:center;gap:6px}
+.who img{width:26px;height:26px;border-radius:50%}
+.hbtn{font:inherit;font-size:.88rem;border:1px solid #fff6;background:transparent;color:#fff;border-radius:8px;padding:5px 12px;cursor:pointer}
+.hbtn.primary{background:#fff;color:var(--ink);border-color:#fff}
+.notice{background:#fff8e6;border:1px solid #f5d98b;border-radius:12px;padding:10px 14px;font-size:.92rem}
+.bar{height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.done-badge{display:inline-block;font-size:.78rem;background:#dcfce7;color:#166534;border-radius:99px;padding:1px 8px}
