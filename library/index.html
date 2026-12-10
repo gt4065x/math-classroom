@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칸 아카데미 전체 영상관 | 수학 강의실</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  .lib{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:20px}
+  @media(max-width:800px){.lib{grid-template-columns:1fr}#side{max-height:240px}}
+  #side{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;height:calc(100vh - 120px);position:sticky;top:12px;display:flex;flex-direction:column}
+  #side input,#search{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px}
+  #plist{overflow:auto;margin-top:10px;flex:1}
+  #plist button{display:block;width:100%;text-align:left;font:inherit;font-size:.9rem;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--ink)}
+  #plist button:hover{background:#f1f4fb}
+  #plist button.on{background:#eef4ff;color:var(--accent);font-weight:700}
+  #plist small{color:var(--muted)}
+  #playerWrap{display:none;margin-bottom:16px}
+  #playerWrap.on{display:block}
+  #playerWrap h3{margin:10px 0 0;font-size:1.05rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:14px}
+  .vc{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;padding:0;color:var(--ink)}
+  .vc:hover{border-color:var(--accent)}
+  .vc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#e5e7eb}
+  .vc div{padding:8px 10px;font-size:.88rem;line-height:1.4}
+  .vc span{color:var(--muted);font-size:.78rem}
+  #more{display:block;margin:20px auto;font:inherit;padding:10px 24px;border-radius:10px;border:1px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer}
+  .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .top h1{flex:1;font-size:1.35rem;margin:0}
+</style>
+</head>
+<body>
+<header><div class="wrap" style="max-width:1280px"><a href="../"><strong data-i18n="brand">📘 수학 강의실</strong></a><nav id="topnav"></nav></div></header>
+<div class="lib">
+  <aside id="side">
+    <strong data-i18n="pl_heading">과목 · 재생목록</strong>
+    <input id="pfilter" data-i18n-ph="pl_filter">
+    <div id="plist" data-i18n="loading">불러오는 중…</div>
+  </aside>
+  <main>
+    <div id="playerWrap">
+      <div class="video"><div id="frame"></div></div>
+      <h3 id="ptitle"></h3>
+      <p class="muted" id="plink"></p>
+    </div>
+    <div id="loginNote"></div>
+    <div class="top">
+      <h1 id="heading"></h1>
+      <input id="search" data-i18n-ph="search" style="max-width:380px">
+    </div>
+    <p class="muted" id="sub"></p>
+    <p class="muted" id="count"></p>
+    <div id="plProgress"></div>
+    <div class="grid" id="grid"></div>
+    <button id="more" hidden data-i18n="more">더 보기</button>
+    <footer><span data-i18n="footer"></span> <span data-i18n="title_note"></span></footer>
+  </main>
+</div>
+<script type="module">
+import { initHeader, onUser, onProgress, isWatched, createPlayer, t, lang, escapeHtml as esc } from "../js/app.js";
+initHeader({ backHref: "../" });
+
+const PAGE = 60;
+let DATA, current = [], shown = 0, activePl = null, player = null, user = null;
+const $ = id => document.getElementById(id);
+const fmt = s => s ? `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}` : "";
+const L = lang();
+const plName = p => (p.id === "" ? t("others") : (L !== "en" && p[L]) || p.t);
+const plSub = p => (L !== "en" && p[L] && p.id !== "") ? p.t : "";
+const plDone = p => p.v.reduce((n, i) => n + (isWatched(DATA.videos[i][0]) ? 1 : 0), 0);
+
+const ready = fetch("catalog.json").then(r => r.json()).then(d => { DATA = d; route(); });
+onUser(u => { user = u; ready.then(() => { renderPlaylists(); renderProgress(); markCards(); }); loginNote(); });
+onProgress(() => { renderPlaylists(); renderProgress(); markCards(); });
+
+function loginNote() { $("loginNote").innerHTML = user ? "" : `<p class="notice">🔑 ${t("login_hint")}</p>`; }
+
+function renderPlaylists() {
+  const q = $("pfilter").value.toLowerCase();
+  const badge = p => user ? ` <small>${plDone(p)}/${p.v.length}</small>` : ` <small>${p.v.length}</small>`;
+  const allDone = user ? DATA.videos.reduce((n, v) => n + (isWatched(v[0]) ? 1 : 0), 0) : null;
+  $("plist").innerHTML =
+    `<button data-pl="" class="${activePl===null?"on":""}">${t("all_videos")} <small>${user ? allDone + "/" : ""}${DATA.videos.length.toLocaleString()}</small></button>` +
+    DATA.playlists.map((p, i) => {
+      const name = plName(p), sub = plSub(p);
+      if (q && !(name + " " + p.t).toLowerCase().includes(q)) return "";
+      return `<button data-pl="${i}" class="${activePl===i?"on":""}" title="${esc(p.t)}">${esc(name)}${badge(p)}${sub ? `<br><small>${esc(sub)}</small>` : ""}</button>`;
+    }).join("");
+}
+$("pfilter").oninput = renderPlaylists;
+$("plist").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  location.hash = b.dataset.pl === "" ? "" : "pl=" + (DATA.playlists[+b.dataset.pl].id || "etc");
+};
+
+function renderProgress() {
+  if (!user || !DATA) { $("plProgress").innerHTML = ""; return; }
+  const total = current.length;
+  const done = current.reduce((n, i) => n + (isWatched(DATA.videos[i][0]) ? 1 : 0), 0);
+  const pct = total ? Math.round(done / total * 100) : 0;
+  $("plProgress").innerHTML = `<p class="muted">📈 ${t("my_progress")}: ${done}/${total} (${pct}%)</p><div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+
+function showList(pl, query) {
+  activePl = pl;
+  let idx = pl === null ? DATA.videos.map((_, i) => i) : DATA.playlists[pl].v;
+  if (query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    idx = idx.filter(i => { const ti = DATA.videos[i][1].toLowerCase(); return words.every(w => ti.includes(w)); });
+  }
+  current = idx; shown = 0;
+  $("heading").textContent = pl === null ? t("all_videos") : plName(DATA.playlists[pl]);
+  $("sub").textContent = pl === null ? "" : plSub(DATA.playlists[pl]);
+  $("count").textContent = t("n_videos", { n: idx.length.toLocaleString() }) + (query ? " · " + t("search_res", { q: query }) : "");
+  $("grid").innerHTML = "";
+  more();
+  renderPlaylists();
+  renderProgress();
+}
+function card(i) {
+  const [id, ti, d] = DATA.videos[i];
+  return `<button class="vc" data-v="${i}"><img loading="lazy" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><div>${esc(ti)}<br><span>${fmt(d)}</span> <em class="done-slot">${isWatched(id) ? `<span class="done-badge">✅ ${t("watched")}</span>` : ""}</em></div></button>`;
+}
+function markCards() {
+  if (!DATA) return;
+  document.querySelectorAll(".vc").forEach(b => {
+    const id = DATA.videos[+b.dataset.v][0];
+    b.querySelector(".done-slot").innerHTML = isWatched(id) ? `<span class="done-badge">✅ ${t("watched")}</span>` : "";
+  });
+}
+function more() {
+  $("grid").insertAdjacentHTML("beforeend", current.slice(shown, shown + PAGE).map(card).join(""));
+  shown += PAGE;
+  $("more").hidden = shown >= current.length;
+}
+$("more").onclick = more;
+$("grid").onclick = e => { const b = e.target.closest(".vc"); if (b) play(+b.dataset.v); };
+
+async function play(i) {
+  const [id, ti] = DATA.videos[i];
+  $("playerWrap").classList.add("on");
+  if (player) player.load(id); else player = await createPlayer("frame", id, { autoplay: true });
+  $("ptitle").textContent = ti;
+  $("plink").innerHTML = `${t("source")}: <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">YouTube · Khan Academy</a>`;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+let timer;
+$("search").oninput = e => { clearTimeout(timer); timer = setTimeout(() => showList(activePl, e.target.value.trim()), 200); };
+function route() {
+  const m = location.hash.match(/pl=([\w-]+)/);
+  let pl = null;
+  if (m) { const k = DATA.playlists.findIndex(p => (p.id || "etc") === m[1]); if (k >= 0) pl = k; }
+  showList(pl, $("search").value.trim());
+}
+window.onhashchange = () => DATA && route();
+</script>
+</body>
+</html>
