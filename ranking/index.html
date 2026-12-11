@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231f6f5c'/%3E%3Ctext x='16' y='22' font-size='17' font-weight='800' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+<title>랭킹 보드 | 수학 강의실</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">본문으로 건너뛰기</a>
+<header><div class="wrap"><a class="brand" href="../"><span class="brand-mark">∑</span><span class="brand-text" data-i18n="brand">수학 강의실</span></a><nav id="topnav"></nav></div></header>
+<main class="wrap rank-page" id="main">
+  <section class="rank-hero">
+    <h1>🏆 <span data-i18n="rank_title"></span></h1>
+    <p class="muted" data-i18n="rank_sub"></p>
+  </section>
+  <div class="rank-tabs" id="tabs" role="tablist"></div>
+  <div id="board"><div class="rank-list"><div class="rrow skel"></div><div class="rrow skel"></div><div class="rrow skel"></div></div></div>
+  <footer data-i18n="footer"></footer>
+</main>
+<script type="module">
+import { initHeader, onUser, t, escapeHtml as esc, catalogInfo, loadScores, myUid, POINTS } from "../js/app.js";
+initHeader({ backHref: "../" });
+
+const $ = id => document.getElementById(id);
+let scores = [], cats = [], tab = location.hash.slice(1) || "all";
+
+function tabs() {
+  const has = c => scores.some(s => s.cats && s.cats[c] > 0);
+  $("tabs").innerHTML = [["all", t("rank_all")], ...cats.map(c => [c, t("cat_" + c)])]
+    .map(([k, label]) => `<button role="tab" type="button" data-k="${k}" class="${k === tab ? "on" : ""}${k !== "all" && !has(k) ? " dim" : ""}" aria-selected="${k === tab}">${label}</button>`).join("");
+}
+$("tabs").onclick = e => { const b = e.target.closest("button[data-k]"); if (!b) return; tab = b.dataset.k; history.replaceState(null, "", "#" + tab); tabs(); board(); };
+
+const pts = s => tab === "all" ? (s.total || 0) : ((s.cats && s.cats[tab]) || 0);
+const avatar = s => s.photo ? `<img class="av" src="${esc(s.photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="av">${esc((s.name || "?").slice(0, 1))}</span>`;
+const medal = r => r === 1 ? "🥇" : r === 2 ? "🥈" : r === 3 ? "🥉" : r;
+
+function board() {
+  // 같은 점수는 같은 순위 (먼저 그 점수에 도달한 사람이 위)
+  const list = scores.filter(s => pts(s) > 0).sort((a, b) => pts(b) - pts(a) || (a.t || 0) - (b.t || 0));
+  let rank = 0, prev = -1;
+  list.forEach((s, i) => { if (pts(s) !== prev) { rank = i + 1; prev = pts(s); } s.rank = rank; });
+  const me = myUid(), mine = list.find(s => s.uid === me);
+  const max = list.length ? pts(list[0]) : 1;
+  const row = s => `<li class="rrow${s.uid === me ? " me" : ""}${s.rank <= 3 ? " top" : ""}">
+      <span class="rk">${medal(s.rank)}</span>${avatar(s)}
+      <span class="nm"><b>${esc(s.name || "")}${s.uid === me ? ` <em>${t("rank_me")}</em>` : ""}</b>
+        <span class="meter"><i style="width:${Math.max(4, Math.round(pts(s) / max * 100))}%"></i></span></span>
+      <span class="sc"><b>${t("pts", { n: pts(s).toLocaleString() })}</b><small>${t("rank_videos", { n: pts(s) / POINTS })}</small></span></li>`;
+  const myBox = `<div class="my-rank">${avatar({ photo: mine ? mine.photo : "", name: mine ? mine.name : "?" })}
+      <span><small>${t("my_rank")} · ${tab === "all" ? t("rank_all") : t("cat_" + tab)}</small>
+      <b>${mine ? t("rank_of", { n: list.length, r: mine.rank }) + " · " + t("pts", { n: pts(mine).toLocaleString() }) : t("rank_none")}</b></span></div>`;
+  const top = list.slice(0, 100);
+  $("board").innerHTML = myBox + (list.length
+    ? `<ol class="rank-list">${top.map(row).join("")}${mine && mine.rank > 100 ? `<li class="gap">⋯</li>` + row(mine) : ""}</ol>`
+    : `<p class="notice">${t("rank_empty")}</p>`);
+}
+
+onUser(async u => {
+  if (!u) { $("tabs").innerHTML = ""; $("board").innerHTML = `<p class="notice">${t("rank_login")}</p>`; return; }
+  try {
+    const [info, list] = await Promise.all([catalogInfo(), loadScores()]);
+    cats = info.cats; scores = list;
+    if (tab !== "all" && !cats.includes(tab)) tab = "all";
+    tabs(); board();
+    setTimeout(async () => { scores = await loadScores(); tabs(); board(); }, 2500);   // 내 점수 저장이 끝난 뒤 한 번 더
+  } catch (e) {
+    console.warn(e);
+    $("board").innerHTML = `<p class="notice">${t("rank_login")}<br><small>(${esc(e.code || e.message || "")})</small></p>`;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "progress": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$videoId": {
+          ".validate": "newData.isNumber() && $videoId.matches(/^[A-Za-z0-9_-]{11}$/)"
+        }
+      }
+    },
+    "scores": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'total']) && newData.child('total').isNumber() && newData.child('total').val() >= 0 && newData.child('name').isString() && newData.child('name').val().length <= 60"
+      }
+    },
+    "history": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$videoId": {
+          ".validate": "newData.isNumber() && $videoId.matches(/^[A-Za-z0-9_-]{11}$/)"
+        }
+      }
+    }
+  }
+}

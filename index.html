@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>수학 강의실</title>
+<meta name="description" content="칸 아카데미 영상 1만 2천여 개를 주제별로 찾아보고, 정리·퀴즈로 확인하며 시청 진도를 기록하는 강의실">
+<meta name="theme-color" content="#f6f5f1">
+<meta property="og:title" content="수학 강의실"><meta property="og:description" content="보고, 풀고, 기록하는 수학 강의실">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231f6f5c'/%3E%3Ctext x='16' y='22' font-size='17' font-weight='800' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%88%91%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">본문으로 건너뛰기</a>
+<header><div class="wrap"><a class="brand" href="./"><span class="brand-mark">∑</span><span class="brand-text" data-i18n="brand">수학 강의실</span></a><nav id="topnav"></nav></div></header>
+<main class="wrap" id="main">
+  <section class="hero">
+    <span class="eyebrow" data-i18n="hero_eyebrow"></span>
+    <h1 data-i18n-html="hero_title"></h1>
+    <p data-i18n="hero_sub"></p>
+  </section>
+  <div id="progressBox"></div>
+  <ul class="courses">
+    <li><a class="course-card feature" href="library/">
+      <span class="tag" data-i18n="lib_tag"></span>
+      <h2 data-i18n="lib_name"></h2>
+      <p data-i18n="lib_desc"></p>
+      <div class="stats">
+        <div><b>12,512</b><span data-i18n="stat_videos"></span></div>
+        <div><b>547</b><span data-i18n="stat_pl"></span></div>
+        <div><b>12</b><span data-i18n="stat_fields"></span></div>
+      </div>
+      <span class="go" data-i18n="open"></span>
+    </a></li>
+    <li><a class="course-card rank-card" href="ranking/">
+      <span class="tag" data-i18n="ranking"></span>
+      <h2>🏆 <span data-i18n="rank_title"></span></h2>
+      <p data-i18n="rank_card"></p>
+      <span class="go" data-i18n="open"></span>
+    </a></li>
+    <li><a class="course-card" href="lessons/diff-of-squares.html">
+      <span class="tag" data-i18n="l1_tag"></span>
+      <h2 data-i18n="l1_name"></h2>
+      <p data-i18n="l1_desc"></p>
+      <span class="go" data-i18n="open"></span>
+    </a></li>
+  </ul>
+  <footer data-i18n="footer"></footer>
+</main>
+<script type="module">
+import { initHeader, onUser, t, watchedCount, historyList, ago, isWatched, escapeHtml as esc } from "./js/app.js";
+initHeader();
+onUser(async u => {
+  const box = document.getElementById("progressBox");
+  if (!u) { box.innerHTML = `<p class="notice">${t("login_hint")}</p>`; return; }
+  box.innerHTML = `<div class="progress-card"><span class="num">${watchedCount()}</span><span class="txt"><b>${t("my_progress")}</b><br>${t("watched_n", { n: watchedCount() })} · ${t("my_score")} <b class="score">${t("pts", { n: watchedCount() * 10 })}</b></span><a class="hist-link" href="library/#history">${t("see_history")} →</a></div>`;
+  const recent = historyList().slice(0, 4);
+  if (!recent.length) return;
+  // 최근 본 영상 4개 (제목은 영상 목록 파일에서 찾습니다)
+  let titles = new Map();
+  try { const d = await (await fetch("library/catalog.json")).json(); titles = new Map(d.videos.map(v => [v[0], v[1]])); } catch (e) {}
+  box.insertAdjacentHTML("beforeend", `<section class="recent"><div class="recent-head"><h2>${t("recent")}</h2></div><div class="recent-row">` +
+    recent.map(([id, ts]) => `<a class="rc" href="library/#history&v=${id}"><span class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="">${isWatched(id) ? `<span class="done-badge">✓</span>` : ""}</span><span class="rt">${esc((titles.get(id) || "").split(" | ")[0])}</span><small>${ago(ts)}</small></a>`).join("") +
+    `</div></section>`);
+});
+</script>
+</body>
+</html>
